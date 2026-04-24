@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Coupling Tensor — Smoke Test</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #0f1419; color: #e8e8e8;
+               font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 12px 20px; border-bottom: 1px solid #1e293b;
+           background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%); }
+  header h1 { margin: 0; font-size: 18px; color: #14b8a6; font-weight: 600; }
+  header .sub { color: #8892a0; font-size: 12px; margin-top: 4px;
+                font-family: "SF Mono", Consolas, monospace; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; }
+  section { background: #111827; border: 1px solid #1e293b; border-radius: 8px;
+            padding: 16px; }
+  section h2 { margin: 0 0 12px; font-size: 14px; color: #14b8a6; font-weight: 500; }
+  textarea, input[type=text], input[type=number] {
+    width: 100%; box-sizing: border-box; background: #0f172a; color: #e8e8e8;
+    border: 1px solid #1e293b; border-radius: 4px; padding: 8px; font: inherit;
+    font-family: "SF Mono", Consolas, monospace; font-size: 13px;
+  }
+  textarea { min-height: 60px; resize: vertical; }
+  label { display: block; color: #8892a0; font-size: 11px; margin: 8px 0 4px;
+          text-transform: uppercase; letter-spacing: 0.04em; }
+  button { background: #0d9488; color: #f0fdfa; border: none; padding: 8px 14px;
+           border-radius: 4px; cursor: pointer; font: inherit; font-weight: 500;
+           margin-right: 6px; margin-top: 6px; }
+  button:hover { background: #14b8a6; }
+  button.secondary { background: transparent; border: 1px solid #334155; color: #94a3b8; }
+  button.secondary:hover { border-color: #14b8a6; color: #14b8a6; }
+  button.danger { background: #7f1d1d; color: #fecaca; }
+  button.danger:hover { background: #991b1b; color: #fee2e2; }
+  pre#out { background: #020617; border: 1px solid #1e293b; border-radius: 4px;
+            padding: 12px; overflow: auto; max-height: 70vh; font-size: 11px;
+            color: #cbd5e1; white-space: pre-wrap; word-break: break-word; }
+  .status { color: #64748b; font-size: 11px; font-family: "SF Mono", Consolas, monospace;
+            margin-top: 6px; }
+  .hit { border-left: 3px solid #1e293b; padding: 8px 12px; margin: 6px 0;
+         background: #0b1220; border-radius: 0 4px 4px 0; }
+  .hit.lit { border-left-color: #14b8a6; }
+  .hit.lit-max { border-left-color: #fbbf24; }
+  .hit .preview { font-size: 12px; color: #94a3b8; }
+  .hit .preview b { color: #e2e8f0; }
+  .hit .bars { display: flex; gap: 4px; margin-top: 6px; align-items: flex-end; height: 40px; }
+  .hit .bar { flex: 1; background: #0d9488; opacity: 0.7; min-height: 2px;
+              border-radius: 2px 2px 0 0; position: relative; }
+  .hit .bar span { position: absolute; bottom: -16px; left: 50%; transform: translateX(-50%);
+                    font-size: 9px; color: #64748b; font-family: "SF Mono", Consolas, monospace; }
+  .hit .bar.is { background: #14b8a6; }    /* vertex 0 = IS */
+  .hit .bar.not { background: #dc2626; }   /* vertex 1 = NOT */
+  .hit .bar.ref { background: #7c3aed; }   /* vertex 2..4 = refractions */
+  .hit .metric { color: #64748b; font-size: 10px; font-family: "SF Mono", Consolas, monospace;
+                 margin-top: 20px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Coupling Tensor — Smoke Test</h1>
+  <div class="sub">ported from ibc/tensor-wasm · couple() emits 80 events per (query, entry) · vertex 0=IS · 1=NOT · 2/3/4=refractions</div>
+</header>
+
+<main>
+
+  <section>
+    <h2>1. Deep encode (seed the library)</h2>
+    <label>IS paragraph — what this concept IS</label>
+    <textarea id="is_text">Cooking uses heat to transform food. Fire melts fat and browns protein. Water softens starch through gelatinization. Salt balances bitterness and amplifies sweetness.</textarea>
+    <label>NOT paragraph — what this concept is NOT</label>
+    <textarea id="not_text">Cooking is not raw preparation. It does not rely on fermentation alone. It is not about eating food cold from the fridge. Refrigeration is storage, not cooking.</textarea>
+    <button onclick="doEncodeDeep()">Encode as FierzEntry</button>
+    <button class="secondary" onclick="seedPresets()">Seed 3 presets</button>
+    <div class="status" id="encodeStatus"></div>
+  </section>
+
+  <section>
+    <h2>2. Query the library</h2>
+    <label>Query paragraph</label>
+    <textarea id="query_text">I want to learn how searing changes the flavor of meat tonight.</textarea>
+    <button onclick="doQuery()">Couple query vs library</button>
+    <button class="secondary" onclick="listEntries()">List entries</button>
+    <button class="secondary" onclick="showStats()">Stats</button>
+    <button class="danger" onclick="doReset()">Reset all</button>
+    <div class="status" id="queryStatus"></div>
+  </section>
+
+  <section style="grid-column: 1 / -1;">
+    <h2>3. Coupling pattern (visual)</h2>
+    <div id="hits"></div>
+  </section>
+
+  <section style="grid-column: 1 / -1;">
+    <h2>Raw JSON output</h2>
+    <pre id="out">(nothing yet)</pre>
+  </section>
+
+</main>
+
+<script type="module">
+  import init, {
+    tensor_reset,
+    tensor_clear_thread,
+    tensor_encode_turn,
+    tensor_encode_deep,
+    tensor_couple_query,
+    tensor_unpeal_entry,
+    tensor_list_entries,
+    tensor_stats,
+  } from './pkg/appy.js';
+
+  await init();
+  console.log('Tensor layer ready. Try tensor_stats() in the console.');
+
+  // Expose for console use
+  window.tensor_reset = tensor_reset;
+  window.tensor_clear_thread = tensor_clear_thread;
+  window.tensor_encode_turn = tensor_encode_turn;
+  window.tensor_encode_deep = tensor_encode_deep;
+  window.tensor_couple_query = tensor_couple_query;
+  window.tensor_unpeal_entry = tensor_unpeal_entry;
+  window.tensor_list_entries = tensor_list_entries;
+  window.tensor_stats = tensor_stats;
+
+  const $ = (id) => document.getElementById(id);
+  const setOut = (obj) => { $('out').textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2); };
+  const setStatus = (el, msg) => { $(el).textContent = msg; };
+
+  window.doEncodeDeep = () => {
+    const is_text = $('is_text').value;
+    const not_text = $('not_text').value;
+    const id = tensor_encode_deep(is_text, not_text);
+    setStatus('encodeStatus', `Entry ${id} created.`);
+    setOut(JSON.parse(tensor_stats()));
+  };
+
+  window.seedPresets = () => {
+    tensor_encode_deep(
+      'Cooking uses heat to transform food. Fire melts fat. Water softens starch. Salt balances bitterness.',
+      'Cooking is not raw preparation. It is not eating food cold from the fridge. It is not storage.'
+    );
+    tensor_encode_deep(
+      'Rust uses ownership and borrowing for memory safety. Lifetimes ensure references stay valid. The compiler catches data races at compile time.',
+      'Rust is not garbage collected. It is not interpreted. It does not have a runtime like Java or Go.'
+    );
+    tensor_encode_deep(
+      'Tensors store numbers not words. The vocabulary maps bytes to complex points on the unit circle. DFT round-trips exactly so words can be recovered.',
+      'Tensors are not embeddings. They are not strings in a database. They do not require cosine similarity to search.'
+    );
+    setStatus('encodeStatus', 'Seeded 3 presets (cooking, rust, tensors).');
+    setOut(JSON.parse(tensor_stats()));
+  };
+
+  window.doQuery = () => {
+    const q = $('query_text').value;
+    const raw = tensor_couple_query(q);
+    const parsed = JSON.parse(raw);
+    setStatus('queryStatus', `Encoded ${parsed.query_words_encoded} words. ${parsed.entry_count} entries in library.`);
+    renderHits(parsed.hits);
+    setOut(parsed);
+  };
+
+  window.listEntries = () => {
+    const raw = tensor_list_entries();
+    setOut(JSON.parse(raw));
+  };
+
+  window.showStats = () => setOut(JSON.parse(tensor_stats()));
+
+  window.doReset = () => {
+    tensor_reset();
+    setStatus('encodeStatus', 'Library cleared.');
+    setStatus('queryStatus', '');
+    $('hits').innerHTML = '';
+    setOut(JSON.parse(tensor_stats()));
+  };
+
+  /**
+   * Render hits as per-entry mini-bars (5 vertex bars using per_vertex_max
+   * from the summary). The bar heights are relative to the max across all
+   * hits, so the visual reads "which entries are loudest, and on which
+   * vertex do they couple".
+   */
+  function renderHits(hits) {
+    const container = $('hits');
+    container.innerHTML = '';
+    if (hits.length === 0) {
+      container.textContent = 'No entries in library. Deep-encode one first.';
+      return;
+    }
+    // Normalise by the max amplitude across all (entry, vertex) pairs so the
+    // bars are visually comparable.
+    let globalMax = 0;
+    for (const h of hits) for (const v of h.summary.per_vertex_max) if (v > globalMax) globalMax = v;
+    if (globalMax < 1e-9) globalMax = 1;
+
+    // Sort hits descending by max_abs_amp — the top entries surface first
+    hits.sort((a, b) => b.summary.max_abs_amp - a.summary.max_abs_amp);
+
+    for (const h of hits) {
+      const div = document.createElement('div');
+      const isTop = h === hits[0];
+      div.className = 'hit' + (h.summary.max_abs_amp > 0.3 ? (isTop ? ' lit-max' : ' lit') : '');
+      const vertexLabel = ['IS','NOT','ref1','ref2','ref3'];
+      const vertexClass = ['is','not','ref','ref','ref'];
+      const bars = h.summary.per_vertex_max.map((v, i) => {
+        const pct = (v / globalMax * 100).toFixed(0);
+        return `<div class="bar ${vertexClass[i]}" style="height:${pct}%" title="${vertexLabel[i]} max=${v.toFixed(3)}"><span>${vertexLabel[i]}</span></div>`;
+      }).join('');
+      div.innerHTML = `
+        <div class="preview"><b>id ${h.entry_id}</b> · IS: ${escapeHtml(h.is_preview)}</div>
+        <div class="preview" style="color:#64748b">NOT: ${escapeHtml(h.not_preview)}</div>
+        <div class="bars">${bars}</div>
+        <div class="metric">max=${h.summary.max_abs_amp.toFixed(3)} · mean=${h.summary.mean_abs_amp.toFixed(3)}</div>
+      `;
+      container.appendChild(div);
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[c]));
+  }
+</script>
+
+</body>
+</html>

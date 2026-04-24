@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Appy — Cheeky Life Debugger</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background: #0f1419;
+            color: #e8e8e8;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #app {
+            display: flex;
+            flex-direction: column;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+        }
+        #scene {
+            flex: 1;
+            min-height: 0;
+            position: relative;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+        }
+        #appy-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+        }
+        #status {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            font-size: 12px;
+            color: #8892a0;
+            background: rgba(15, 20, 25, 0.7);
+            padding: 6px 10px;
+            border-radius: 6px;
+            pointer-events: none;
+            font-family: "SF Mono", Consolas, monospace;
+        }
+        #body-pill {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            font-size: 11px;
+            color: #8892a0;
+            background: rgba(15, 20, 25, 0.7);
+            padding: 6px 10px;
+            border-radius: 14px;
+            cursor: pointer;
+            font-family: "SF Mono", Consolas, monospace;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: color 0.2s, border-color 0.2s;
+            border: 1px solid transparent;
+        }
+        #body-pill:hover { color: #14b8a6; border-color: #14b8a6; }
+        #body-pill .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4b5563;
+            transition: background 0.4s;
+        }
+        #body-pill.on .dot { background: #14b8a6; }
+        #body-pill.low .dot { background: #f59e0b; }
+        #body-pill.error .dot { background: #ef4444; }
+
+        /* Mic pill mirrors body-pill, sits just to its left in the top-right. */
+        #mic-pill {
+            position: absolute;
+            top: 12px;
+            right: 145px;
+            font-size: 11px;
+            color: #8892a0;
+            background: rgba(15, 20, 25, 0.7);
+            padding: 6px 10px;
+            border-radius: 14px;
+            cursor: pointer;
+            font-family: "SF Mono", Consolas, monospace;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: color 0.2s, border-color 0.2s;
+            border: 1px solid transparent;
+        }
+        #mic-pill:hover { color: #14b8a6; border-color: #14b8a6; }
+        #mic-pill .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4b5563;
+            transition: background 0.4s;
+        }
+        #mic-pill.on .dot {
+            background: #14b8a6;
+            box-shadow: 0 0 6px rgba(20, 184, 166, 0.7);
+            animation: mic-pulse 1.4s ease-in-out infinite;
+        }
+        #mic-pill.error .dot { background: #ef4444; }
+        @keyframes mic-pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.45; }
+        }
+        #body-debug {
+            position: absolute;
+            top: 44px;
+            right: 12px;
+            padding: 8px 10px;
+            background: rgba(15, 20, 25, 0.82);
+            border-radius: 8px;
+            font-size: 11px;
+            color: #8892a0;
+            font-family: "SF Mono", Consolas, monospace;
+            line-height: 1.55;
+            pointer-events: none;
+            min-width: 210px;
+            backdrop-filter: blur(4px);
+            display: none;
+            white-space: pre;
+        }
+        #body-debug.on { display: block; }
+        #body-debug .k { color: #5a6a7a; }
+        #body-debug .v { color: #c8d0dc; }
+        #body-debug .hot { color: #f59e0b; }
+        #body-debug .good { color: #14b8a6; }
+        #body-debug .gesture {
+            color: #c084fc;
+            font-weight: 600;
+        }
+        #body-gesture-flash {
+            position: absolute;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 18px;
+            background: rgba(20, 184, 166, 0.92);
+            color: #0f1419;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.25s;
+            z-index: 5;
+        }
+        #body-gesture-flash.show { opacity: 1; }
+        #body-video {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0.001;
+            pointer-events: none;
+            top: 0;
+            left: 0;
+        }
+        #body-consent {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            max-width: 360px;
+            background: rgba(15, 20, 25, 0.98);
+            border: 1px solid #374151;
+            border-radius: 12px;
+            padding: 20px;
+            color: #e8e8e8;
+            font-size: 13px;
+            line-height: 1.5;
+            display: none;
+            z-index: 10;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+        }
+        #body-consent h4 {
+            margin: 0 0 10px 0;
+            color: #14b8a6;
+            font-size: 14px;
+        }
+        #body-consent .row {
+            display: flex;
+            gap: 8px;
+            margin-top: 14px;
+            justify-content: flex-end;
+        }
+        #body-consent button {
+            background: transparent;
+            border: 1px solid #374151;
+            color: #8892a0;
+            padding: 6px 14px;
+            border-radius: 16px;
+            cursor: pointer;
+            font-size: 13px;
+            font-family: inherit;
+        }
+        #body-consent button.primary {
+            background: #14b8a6;
+            color: #0f1419;
+            border-color: #14b8a6;
+            font-weight: 600;
+        }
+        #messages {
+            max-height: 26vh;
+            overflow-y: auto;
+            padding: 8px 10px;
+            background: rgba(15, 20, 25, 0.92);
+            border-top: 1px solid #1f2937;
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+        }
+        #messages.collapsed {
+            max-height: 0;
+            padding: 0;
+            overflow: hidden;
+            border-top: none;
+        }
+        .msg {
+            margin: 3px 0;
+            padding: 6px 10px;
+            border-radius: 12px;
+            max-width: 85%;
+            line-height: 1.35;
+            font-size: 13px;
+            word-wrap: break-word;
+        }
+        .msg.user {
+            background: #2563eb;
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 4px;
+        }
+        .msg.appy {
+            background: #1f2937;
+            color: #e8e8e8;
+            margin-right: auto;
+            border-bottom-left-radius: 4px;
+            border-left: 2px solid #14b8a6;
+        }
+        .msg.appy .mood {
+            display: inline-block;
+            font-size: 10px;
+            color: #14b8a6;
+            margin-right: 6px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-family: "SF Mono", Consolas, monospace;
+        }
+        #composer {
+            display: flex;
+            gap: 8px;
+            padding: 10px;
+            background: #0f1419;
+            border-top: 1px solid #1f2937;
+            align-items: center;
+        }
+        #toggle-chat {
+            background: transparent;
+            border: 1px solid #374151;
+            color: #8892a0;
+            padding: 8px 10px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            line-height: 1;
+            font-family: inherit;
+        }
+        #toggle-chat:hover { color: #14b8a6; border-color: #14b8a6; }
+        #chat-input {
+            flex: 1;
+            background: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 20px;
+            color: #e8e8e8;
+            padding: 10px 16px;
+            font-size: 15px;
+            outline: none;
+            font-family: inherit;
+        }
+        #chat-input:focus {
+            border-color: #14b8a6;
+        }
+        #send-btn {
+            background: #14b8a6;
+            border: none;
+            color: #0f1419;
+            font-weight: 600;
+            padding: 10px 18px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            font-family: inherit;
+        }
+        #send-btn:active {
+            background: #0d9488;
+        }
+        #send-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        #key-warning {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            right: 12px;
+            background: #92400e;
+            color: #fef3c7;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            display: none;
+        }
+        #key-warning code {
+            background: rgba(0,0,0,0.3);
+            padding: 1px 5px;
+            border-radius: 3px;
+            font-family: "SF Mono", Consolas, monospace;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div id="scene">
+            <canvas id="appy-canvas"></canvas>
+            <video id="body-video" autoplay muted playsinline></video>
+            <div id="status">booting appy…</div>
+            <div id="body-pill" title="click: toggle camera • shift-click: toggle debug readout (all local — no video leaves this tab)">
+                <span class="dot"></span>
+                <span class="label">body: off</span>
+            </div>
+            <div id="mic-pill" title="click: toggle ambient listening (each pause sends what you said as a message)">
+                <span class="dot"></span>
+                <span class="label">mic: off</span>
+            </div>
+            <div id="body-debug"></div>
+            <div id="body-gesture-flash"></div>
+            <div id="mic-consent" style="display:none; position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); max-width:360px; background:rgba(15,20,25,0.98); border:1px solid #374151; border-radius:12px; padding:20px; color:#e8e8e8; font-size:13px; line-height:1.5; z-index:10; box-shadow:0 10px 40px rgba(0,0,0,0.6);">
+                <h4 style="margin:0 0 10px 0; color:#14b8a6; font-size:14px;">Let Appy listen ambiently?</h4>
+                <div>
+                    Appy will transcribe what you say in the background. Each
+                    pause gets sent as a chat message automatically — no
+                    button to press.
+                </div>
+                <div style="margin-top: 10px; color: #8892a0; font-size: 12px;">
+                    Audio is streamed to Deepgram for transcription only — not
+                    stored. Click the pill top-right any time to turn it off.
+                </div>
+                <div style="display:flex; gap:8px; margin-top:14px; justify-content:flex-end;">
+                    <button id="mic-consent-no" style="background:transparent; border:1px solid #374151; color:#8892a0; padding:6px 14px; border-radius:16px; cursor:pointer; font-size:13px; font-family:inherit;">not now</button>
+                    <button id="mic-consent-yes" style="background:#14b8a6; color:#0f1419; border:1px solid #14b8a6; padding:6px 14px; border-radius:16px; cursor:pointer; font-size:13px; font-family:inherit; font-weight:600;">sure, listen</button>
+                </div>
+            </div>
+            <div id="body-consent">
+                <h4>Let Appy read the room?</h4>
+                <div>
+                    Appy can use your webcam to tell how focused or stressed you are,
+                    so it picks the right response instead of guessing from your words.
+                </div>
+                <div style="margin-top: 10px; color: #8892a0; font-size: 12px;">
+                    Everything runs inside this tab. No video, images, or readings
+                    ever leave your machine. Click the pill top-right to turn it off.
+                </div>
+                <div class="row">
+                    <button id="body-consent-no">not now</button>
+                    <button id="body-consent-yes" class="primary">sure, try it</button>
+                </div>
+            </div>
+            <div id="key-warning">
+                No <code>APPY_GLM_KEY</code> set. Open DevTools console and run:
+                <br /><code>localStorage.setItem('APPY_GLM_KEY', 'your-zai-key'); location.reload()</code>
+            </div>
+        </div>
+        <div id="messages"></div>
+        <div id="composer">
+            <button id="toggle-chat" title="hide/show chat history">⌃</button>
+            <input id="chat-input" type="text" placeholder="debug your life…" autocomplete="off" />
+            <button id="send-btn">send</button>
+        </div>
+    </div>
+
+    <!-- Optional dev config (gitignored). Loads silently if missing. -->
+    <script src="./local_config.js" onerror="console.info('[appy] no local_config.js — using localStorage only')"></script>
+
+    <script type="module">
+        import init from './pkg/appy.js';
+        import { startBodySensor, stopBodySensor, bodySensorRunning }
+          from './web/body-sensor.js';
+        import { startSTT, stopSTT, sttRunning }
+          from './web/stt.js';
+
+        const statusEl = document.getElementById('status');
+        const messagesEl = document.getElementById('messages');
+        const inputEl = document.getElementById('chat-input');
+        const sendBtn = document.getElementById('send-btn');
+        const keyWarn = document.getElementById('key-warning');
+        const bodyPill = document.getElementById('body-pill');
+        const bodyPillLabel = bodyPill.querySelector('.label');
+        const bodyVideo = document.getElementById('body-video');
+        const bodyConsent = document.getElementById('body-consent');
+        const bodyConsentYes = document.getElementById('body-consent-yes');
+        const bodyConsentNo = document.getElementById('body-consent-no');
+        const bodyDebug = document.getElementById('body-debug');
+        const bodyGestureFlash = document.getElementById('body-gesture-flash');
+        const micPill = document.getElementById('mic-pill');
+        const micPillLabel = micPill.querySelector('.label');
+        const micConsent = document.getElementById('mic-consent');
+        const micConsentYes = document.getElementById('mic-consent-yes');
+        const micConsentNo = document.getElementById('mic-consent-no');
+
+        // ── Seed localStorage from local_config.js if not already set ──
+        if (window.APPY_DEV_KEYS) {
+            const k = window.APPY_DEV_KEYS;
+            if (k.GLM && !localStorage.getItem('APPY_GLM_KEY'))
+                localStorage.setItem('APPY_GLM_KEY', k.GLM);
+            if (k.DEEPGRAM && !localStorage.getItem('APPY_DEEPGRAM_KEY'))
+                localStorage.setItem('APPY_DEEPGRAM_KEY', k.DEEPGRAM);
+            if (k.AURA_VOICE && !localStorage.getItem('APPY_AURA_VOICE'))
+                localStorage.setItem('APPY_AURA_VOICE', k.AURA_VOICE);
+        }
+
+        // ── Key presence check ──
+        if (!localStorage.getItem('APPY_GLM_KEY')) {
+            keyWarn.style.display = 'block';
+        }
+
+        // ── WASM boot ──
+        statusEl.textContent = 'loading bevy runtime…';
+        await init();
+        statusEl.textContent = 'appy online';
+
+        // ── Chat UI <-> Rust bridge ──
+        // Rust emits a CustomEvent('appy-msg', {detail: {text, mood}})
+        // Rust listens for CustomEvent('appy-user-msg', {detail: {text}})
+        function appendMsg(text, who, mood) {
+            const div = document.createElement('div');
+            div.className = `msg ${who}`;
+            if (mood && who === 'appy') {
+                const tag = document.createElement('span');
+                tag.className = 'mood';
+                tag.textContent = mood;
+                div.appendChild(tag);
+                div.appendChild(document.createTextNode(text));
+            } else {
+                div.textContent = text;
+            }
+            messagesEl.appendChild(div);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+
+        window.addEventListener('appy-msg', (e) => {
+            appendMsg(e.detail.text, 'appy', e.detail.mood);
+        });
+        window.addEventListener('appy-status', (e) => {
+            statusEl.textContent = e.detail.text;
+        });
+
+        // ── Body sensor pill wiring ──────────────────────────────────────
+        //
+        // Three states on the pill dot:
+        //   grey  — off
+        //   teal  — on, reading well (confidence ≥ 0.5)
+        //   amber — on, low confidence (bad lighting / off-camera)
+        //   red   — error opening the camera
+        //
+        // Click toggles on/off. First time we ever turn on we show a consent
+        // modal; remembered in localStorage so we only show it once.
+        const BODY_CONSENT_KEY = 'APPY_BODY_CONSENTED';
+        const BODY_PREF_KEY = 'APPY_BODY_ENABLED';
+
+        function setBodyPill(state, label) {
+            bodyPill.classList.remove('on', 'low', 'error');
+            if (state) bodyPill.classList.add(state);
+            bodyPillLabel.textContent = label;
+        }
+
+        async function enableBody() {
+            try {
+                setBodyPill(null, 'body: starting…');
+                await startBodySensor(bodyVideo, (t) => setBodyPill(null, t));
+                setBodyPill('on', 'body: reading');
+                localStorage.setItem(BODY_PREF_KEY, '1');
+                applyDebugVisibility();
+            } catch (err) {
+                console.warn('[appy] body sensor start failed', err);
+                setBodyPill('error', 'body: blocked');
+                localStorage.setItem(BODY_PREF_KEY, '0');
+            }
+        }
+
+        function disableBody() {
+            stopBodySensor();
+            setBodyPill(null, 'body: off');
+            localStorage.setItem(BODY_PREF_KEY, '0');
+            applyDebugVisibility();
+            bodyDebug.innerHTML = '';
+        }
+
+        // Debug readout visibility (persisted)
+        const DEBUG_KEY = 'APPY_BODY_DEBUG_VISIBLE';
+        let debugVisible = localStorage.getItem(DEBUG_KEY) === '1';
+
+        function applyDebugVisibility() {
+            bodyDebug.classList.toggle('on', debugVisible && bodySensorRunning());
+        }
+
+        function fmt(v, digits = 2, fallback = '—') {
+            return (v == null || Number.isNaN(v)) ? fallback : Number(v).toFixed(digits);
+        }
+
+        function renderBar(v, width = 6) {
+            const n = Math.max(0, Math.min(width, Math.round((v || 0) * width)));
+            return '▓'.repeat(n) + '░'.repeat(width - n);
+        }
+
+        function tintClass(v, hotAbove = 0.6) {
+            if (v == null) return 'v';
+            if (v > hotAbove) return 'hot';
+            if (v > 0.35) return 'v';
+            return 'good';
+        }
+
+        let lastGestureFired = null;
+        function flashGesture(name) {
+            const label = ({
+                'Wave': '👋 wave detected',
+                'Thumb_Up': '👍 thumbs up',
+                'Thumb_Down': '👎 thumbs down',
+                'Victory': '✌️ peace',
+                'Pointing_Up': '☝️ pointing',
+                'Open_Palm': '✋ open palm',
+                'Closed_Fist': '✊ fist',
+                'ILoveYou': '🤟 I love you',
+            })[name] || name;
+            bodyGestureFlash.textContent = label;
+            bodyGestureFlash.classList.add('show');
+            clearTimeout(flashGesture._t);
+            flashGesture._t = setTimeout(() => {
+                bodyGestureFlash.classList.remove('show');
+            }, 1600);
+        }
+
+        // Low-confidence pill update + debug panel population.
+        window.addEventListener('appy-body-state', (e) => {
+            if (!bodySensorRunning()) return;
+            const d = e.detail || {};
+            if (!d.camera_on) return;
+            if (d.physio_confidence < 0.4) setBodyPill('low', 'body: low-light');
+            else setBodyPill('on', 'body: reading');
+
+            // Populate debug panel
+            if (debugVisible) {
+                const bf = d.brow_furrow, sm = d.smile, jt = d.jaw_tension;
+                const ee = d.eye_engagement, st = d.appy_stress, ft = d.appy_fatigue;
+                const gestLine = (d.gesture && d.gesture !== 'None' && d.gesture_confidence >= 0.55)
+                    ? `<span class="gesture">${d.gesture}</span> <span class="k">(${fmt(d.gesture_confidence, 2)})</span>`
+                    : `<span class="k">—</span>`;
+                bodyDebug.innerHTML = [
+                    `<span class="k">HR </span><span class="v">${fmt(d.hr_bpm, 0)} bpm</span>  <span class="k">HRV </span><span class="v">${fmt(d.hrv_rmssd, 0)} ms</span>  <span class="k">RR </span><span class="v">${fmt(d.rr_per_min, 0)}</span>`,
+                    `<span class="k">brow ${renderBar(bf)} </span><span class="${tintClass(bf)}">${fmt(bf)}</span>  <span class="k">smile ${renderBar(sm)} </span><span class="good">${fmt(sm)}</span>`,
+                    `<span class="k">jaw ${renderBar(jt)} </span><span class="${tintClass(jt)}">${fmt(jt)}</span>  <span class="k">eye ${renderBar(ee)} </span><span class="good">${fmt(ee)}</span>`,
+                    `<span class="k">blink </span><span class="v">${fmt(d.blink_rate_1min, 0)}/min</span>  <span class="k">stress </span><span class="${tintClass(st)}">${fmt(st)}</span>  <span class="k">fatigue </span><span class="${tintClass(ft)}">${fmt(ft)}</span>`,
+                    `<span class="k">hand: </span>${gestLine}`,
+                    `<span class="k">face-conf </span><span class="v">${fmt(d.physio_confidence)}</span>`,
+                ].join('\n');
+            }
+
+            // Fresh-gesture flash (debounce: same name → only once per 3 s)
+            const g = d.gesture;
+            const ageOk = (d.gesture_age_ms ?? 9999) < 900;
+            const confOk = (d.gesture_confidence ?? 0) >= 0.55;
+            if (g && g !== 'None' && ageOk && confOk) {
+                const now = Date.now();
+                if (!lastGestureFired ||
+                    lastGestureFired.name !== g ||
+                    now - lastGestureFired.t > 3000) {
+                    lastGestureFired = { name: g, t: now };
+                    flashGesture(g);
+                }
+            }
+        });
+
+        // Shift-click pill to toggle debug panel
+        bodyPill.addEventListener('click', (e) => {
+            if (e.shiftKey) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                debugVisible = !debugVisible;
+                localStorage.setItem(DEBUG_KEY, debugVisible ? '1' : '0');
+                applyDebugVisibility();
+                if (!debugVisible) bodyDebug.innerHTML = '';
+            }
+        }, true);
+
+        bodyPill.addEventListener('click', () => {
+            if (bodySensorRunning()) {
+                disableBody();
+                return;
+            }
+            if (!localStorage.getItem(BODY_CONSENT_KEY)) {
+                bodyConsent.style.display = 'block';
+            } else {
+                enableBody();
+            }
+        });
+
+        bodyConsentYes.addEventListener('click', () => {
+            localStorage.setItem(BODY_CONSENT_KEY, '1');
+            bodyConsent.style.display = 'none';
+            enableBody();
+        });
+        bodyConsentNo.addEventListener('click', () => {
+            bodyConsent.style.display = 'none';
+            setBodyPill(null, 'body: off');
+        });
+
+        // Auto-restart if the user had it on last session.
+        if (localStorage.getItem(BODY_PREF_KEY) === '1'
+            && localStorage.getItem(BODY_CONSENT_KEY) === '1') {
+            // Defer so Bevy has time to attach its event listener first.
+            setTimeout(enableBody, 800);
+        }
+
+        // ── Mic (ambient STT) pill wiring ───────────────────────────────
+        //
+        // Each finalized utterance from Deepgram is fed through the exact
+        // same path as a typed chat message:
+        //   1. appendMsg(text, 'user')   — shows in the chat history
+        //   2. dispatch `appy-user-msg`  — Rust picks it up via BridgePlugin
+        // That way the LLM / body-sensor / personality code doesn't need
+        // to know whether you typed or spoke. Single source of truth.
+        const MIC_CONSENT_KEY = 'APPY_MIC_CONSENTED';
+        const MIC_PREF_KEY = 'APPY_MIC_ENABLED';
+
+        function setMicPill(state, label) {
+            micPill.classList.remove('on', 'error');
+            if (state) micPill.classList.add(state);
+            micPillLabel.textContent = label;
+        }
+
+        function onUtterance(text) {
+            if (!text) return;
+            appendMsg(text, 'user');
+            window.dispatchEvent(new CustomEvent('appy-user-msg', { detail: { text } }));
+        }
+
+        async function enableMic() {
+            const key = localStorage.getItem('APPY_DEEPGRAM_KEY');
+            if (!key) {
+                setMicPill('error', 'mic: no key');
+                console.warn('[appy] set APPY_DEEPGRAM_KEY in localStorage to use ambient mic');
+                return;
+            }
+            try {
+                setMicPill(null, 'mic: starting…');
+                await startSTT(key, onUtterance, (t) => setMicPill(null, t));
+                setMicPill('on', 'mic: listening');
+                localStorage.setItem(MIC_PREF_KEY, '1');
+            } catch (err) {
+                console.warn('[appy] mic start failed', err);
+                setMicPill('error', 'mic: blocked');
+                localStorage.setItem(MIC_PREF_KEY, '0');
+            }
+        }
+
+        function disableMic() {
+            stopSTT();
+            setMicPill(null, 'mic: off');
+            localStorage.setItem(MIC_PREF_KEY, '0');
+        }
+
+        micPill.addEventListener('click', () => {
+            if (sttRunning()) {
+                disableMic();
+                return;
+            }
+            if (!localStorage.getItem(MIC_CONSENT_KEY)) {
+                micConsent.style.display = 'block';
+            } else {
+                enableMic();
+            }
+        });
+
+        micConsentYes.addEventListener('click', () => {
+            localStorage.setItem(MIC_CONSENT_KEY, '1');
+            micConsent.style.display = 'none';
+            enableMic();
+        });
+        micConsentNo.addEventListener('click', () => {
+            micConsent.style.display = 'none';
+            setMicPill(null, 'mic: off');
+        });
+
+        // Auto-restart if the user had it on last session.
+        if (localStorage.getItem(MIC_PREF_KEY) === '1'
+            && localStorage.getItem(MIC_CONSENT_KEY) === '1') {
+            setTimeout(enableMic, 900);
+        }
+
+        function send() {
+            const text = inputEl.value.trim();
+            if (!text) return;
+            appendMsg(text, 'user');
+            inputEl.value = '';
+            window.dispatchEvent(new CustomEvent('appy-user-msg', { detail: { text } }));
+        }
+
+        sendBtn.addEventListener('click', send);
+        inputEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') send();
+        });
+
+        // ── Collapse/expand chat history panel ──
+        const toggleBtn = document.getElementById('toggle-chat');
+        toggleBtn.addEventListener('click', () => {
+            messagesEl.classList.toggle('collapsed');
+            toggleBtn.textContent = messagesEl.classList.contains('collapsed') ? '⌄' : '⌃';
+        });
+    </script>
+</body>
+</html>

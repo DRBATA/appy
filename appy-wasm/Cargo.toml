@@ -1,0 +1,58 @@
+[package]
+name = "appy"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Using default features for v0 to guarantee compatibility — we'll prune
+# unused features once we have a working bundle and measure size.
+# WebGPU unlocks: compute shaders (SSAO, atmosphere, env map gen), more
+# than 1 directional light, OIT, GPU preprocessing. Chrome 113+ / Safari 17+
+# support it. If this breaks on older browsers, swap back to "webgl2".
+bevy = { version = "0.18", features = ["webgpu"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+gloo-net = { version = "0.6", features = ["http"] }
+gloo-storage = "0.3"
+log = "0.4"
+console_log = { version = "1", features = ["color"] }
+console_error_panic_hook = "0.1"
+
+# ── Tensor crate (pure-math, no Bevy dep) ────────────────────────────
+# num-complex for Coppersmith DFT on complex inputs (spectral_vocabulary,
+# argument_tensor). The rest of the tensor pipeline is f64 only.
+num-complex = "0.4"
+
+[dependencies.web-sys]
+version = "0.3"
+features = [
+    "console",
+    "Document",
+    "Element",
+    "HtmlElement",
+    "HtmlInputElement",
+    "HtmlCanvasElement",
+    "Window",
+    "Storage",
+    "CustomEvent",
+    "CustomEventInit",
+    "EventTarget",
+]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

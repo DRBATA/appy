@@ -1,0 +1,6 @@
+/target
+/pkg
+/assets/models/RO_Kis.glb
+Cargo.lock
+local_config.js
+build.log

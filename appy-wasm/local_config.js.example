@@ -1,0 +1,7 @@
+// Copy this file to `local_config.js` and fill in your keys.
+// `local_config.js` is gitignored.
+window.APPY_DEV_KEYS = {
+    GLM: 'paste-your-zai-key-here',        // from https://z.ai dashboard
+    DEEPGRAM: 'paste-your-deepgram-key-here',  // optional — for STT/TTS
+    AURA_VOICE: 'aura-2-arcas-en',         // Deepgram TTS voice
+};
